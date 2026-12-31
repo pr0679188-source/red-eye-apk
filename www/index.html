@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>RED EYE Control</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background:#0b0d12; color:#f3f4f6; margin:0; padding:16px; }
+    .card { background:#141822; border:1px solid #262c3d; border-radius:12px; padding:14px; margin-bottom:12px; }
+    h1 { font-size:18px; margin:0 0 12px; color:#ff3b5c; }
+    label { display:block; font-size:12px; color:#9ca3af; margin-top:8px; }
+    input, textarea { width:100%; box-sizing:border-box; margin-top:4px; padding:10px; border-radius:8px; border:1px solid #2f374d; background:#0c0f16; color:#fff; }
+    .row { display:flex; justify-content:space-between; align-items:center; margin-top:10px; }
+    button { width:100%; margin-top:12px; padding:12px; border:0; border-radius:10px; background:#e11d48; color:#fff; font-weight:700; }
+    pre { background:#0c0f16; padding:10px; border-radius:8px; font-size:12px; overflow:auto; max-height:220px; }
+  </style>
+</head>
+<body>
+  <h1>🔴 RED EYE BOT — Profil & Admin</h1>
+  <div class="card">
+    <label>URL API (HTTPS)</label>
+    <input id="apiUrl" placeholder="https://ton-domaine-ou-tunnel" />
+    <label>Owner API Token</label>
+    <input id="apiToken" type="password" placeholder="x-owner-token" />
+    <button onclick="loadAll()">Charger le profil</button>
+  </div>
+  <div class="card">
+    <label>Nom du bot</label>
+    <input id="botName" />
+    <label>Préfixe</label>
+    <input id="prefix" />
+    <label>Numéro Owner</label>
+    <input id="ownerNumber" />
+    <label>Message bienvenue</label>
+    <textarea id="welcomeMessage" rows="2"></textarea>
+    <label>Message départ</label>
+    <textarea id="leaveMessage" rows="2"></textarea>
+    <div class="row"><span>Anti-lien</span><input type="checkbox" id="antiLink" style="width:auto" /></div>
+    <div class="row"><span>Auto-read</span><input type="checkbox" id="autoRead" style="width:auto" /></div>
+    <div class="row"><span>Auto-typing</span><input type="checkbox" id="autoTyping" style="width:auto" /></div>
+    <button onclick="saveProfile()">Enregistrer le profil</button>
+  </div>
+  <div class="card">
+    <strong>Logs récents</strong>
+    <pre id="logs">Aucun log chargé.</pre>
+  </div>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const saved = JSON.parse(localStorage.getItem('redeye_auth') || '{}');
+    if (saved.apiUrl) $('apiUrl').value = saved.apiUrl;
+    if (saved.apiToken) $('apiToken').value = saved.apiToken;
+    function headers() {
+      const apiUrl = $('apiUrl').value.trim().replace(/\/+$/, '');
+      const apiToken = $('apiToken').value.trim();
+      localStorage.setItem('redeye_auth', JSON.stringify({ apiUrl, apiToken }));
+      return { apiUrl, h: { 'Content-Type': 'application/json', 'x-owner-token': apiToken } };
+    }
+    async function loadAll() {
+      const { apiUrl, h } = headers();
+      const pRes = await fetch(`${apiUrl}/api/profile`, { headers: h }).then(r => r.json());
+      if (pRes.ok) {
+        const p = pRes.profile;
+        $('botName').value = p.botName \vert{}\vert{} '';$('prefix').value = p.prefix || '.';
+        $('ownerNumber').value = p.ownerNumber \vert{}\vert{} '';$('welcomeMessage').value = p.welcomeMessage || '';
+        $('leaveMessage').value = p.leaveMessage \vert{}\vert{} '';$('antiLink').checked = !!p.antiLink;
+        $('autoRead').checked = !!p.autoRead;
+        $('autoTyping').checked = !!p.autoTyping;
+      }
+      const lRes = await fetch(`${apiUrl}/api/logs`, { headers: h }).then(r => r.json());
+      if (lRes.ok) $('logs').textContent = JSON.stringify(lRes.logs, null, 2);
+    }
+    async function saveProfile() {
+      const { apiUrl, h } = headers();
+      const body = {
+        botName: $('botName').value,
+        prefix: $('prefix').value,
+        ownerNumber: $('ownerNumber').value,
+        welcomeMessage: $('welcomeMessage').value,
+        leaveMessage: $('leaveMessage').value,
+        antiLink: $('antiLink').checked,
+        autoRead: $('autoRead').checked,
+        autoTyping: $('autoTyping').checked
+      };
+      const res = await fetch(`${apiUrl}/api/profile`, { method: 'POST', headers: h, body: JSON.stringify(body) }).then(r => r.json());
+      alert(res.ok ? 'Profil enregistré !' : (res.error || 'Erreur'));
+      loadAll();
+    }
+  </script>
+</body>
+</html>
